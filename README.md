@@ -1,11 +1,22 @@
 # Engineering Showcase — Will Peterson
 
-How I build production software with AI agents, shown through case studies. Product code stays private; walkthroughs of the real repositories are available on request.
+How I build production software with AI agents, shown through case studies and runnable examples. Product code stays private; walkthroughs of the real repositories are available on request.
+
+## Runnable examples
+
+Both run in CI on every push.
+
+| Example | What it shows |
+|---------|---------------|
+| [qc-orchestrator](examples/qc-orchestrator/) | A deterministic QC engine with a bounded agentic orchestrator over it: schema-validated model output, scope rules, a golden-case test gate, no-progress and attempt limits. TypeScript strict, 17 tests. |
+| [rls-tenant-walls](examples/rls-tenant-walls/) | Tenant isolation enforced by Postgres row-level security, proven by 16 checks run as the real app role. |
+
+## Case studies
 
 | Track | Start here |
 |-------|-----------|
-| Agentic / applied AI engineering | [Deterministic engine, agentic orchestrator](case-studies/agentic-qc-orchestrator.md) |
-| Platform & data engineering | [Tenant walls with Postgres RLS](case-studies/tenant-isolation-rls.md) · [Multi-tenant SaaS on Azure](case-studies/multi-tenant-saas-azure.md) |
+| Agentic / applied AI engineering | [Deterministic engine, agentic orchestrator](case-studies/agentic-qc-orchestrator.md) · [runnable example](examples/qc-orchestrator/) |
+| Platform & data engineering | [Tenant walls with Postgres RLS](case-studies/tenant-isolation-rls.md) ([example](examples/rls-tenant-walls/)) · [Multi-tenant SaaS on Azure](case-studies/multi-tenant-saas-azure.md) |
 | Product / forward deployed | [Discovery to adoption](case-studies/discovery-to-adoption.md) · [Example charter](method/charter-example.md) |
 | How I work with Claude Code | [Method](method/how-i-build.md) |
 

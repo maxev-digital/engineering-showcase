@@ -1,0 +1,38 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  qc-orchestrator:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/qc-orchestrator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: examples/qc-orchestrator/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm run demo
+
+  rls-tenant-walls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash examples/rls-tenant-walls/check.sh
+        env:
+          PGURL: postgresql://postgres:postgres@localhost:5432/postgres
