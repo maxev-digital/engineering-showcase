@@ -2,7 +2,7 @@
 # Proves the tenant walls in a throwaway database, acting as the app role.
 # Creates rls_demo_check, applies schema.sql as the owner role, seeds two tenants as a superuser,
 # then runs every check with SET ROLE inside a transaction that sets the tenant. Exit 0 only if all pass.
-#   PGURL=postgresql://postgres:postgres@localhost:5432/postgres bash check.sh
+#   PGURL=postgresql://postgres@localhost:5432/postgres PGPASSWORD=postgres bash check.sh
 set -euo pipefail
 PGURL=${PGURL:-postgresql://localhost:5432/postgres}
 DB=rls_demo_check

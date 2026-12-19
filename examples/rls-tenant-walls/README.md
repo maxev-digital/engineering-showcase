@@ -14,7 +14,7 @@ What this does **not** stop: code that can run arbitrary SQL as the app role (fo
 ## Run it
 
 ```bash
-PGURL=postgresql://postgres:postgres@localhost:5432/postgres bash check.sh
+PGURL=postgresql://postgres@localhost:5432/postgres PGPASSWORD=postgres bash check.sh
 ```
 
 It builds a throwaway database, applies `schema.sql` as the owner, seeds two firms, and runs 17 checks **as the real app role** (`SET ROLE`), then drops the database. Exit code 0 only if every check passes.
