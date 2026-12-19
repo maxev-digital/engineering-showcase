@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { runBatch } from "../src/engine/engine.js";
 import { RuleBasedFixer } from "../src/fixers/rule-based.js";
 import { ALLOWED_FIELDS, BATCH, GOLDEN, INITIAL_CONFIG, SYNONYMS } from "../src/fixtures.js";
-import { orchestrate, type Fixer } from "../src/orchestrator/orchestrator.js";
+import { changedCorrections, orchestrate, type Fixer } from "../src/orchestrator/orchestrator.js";
+import { PARSER_NAMES } from "../src/engine/types.js";
+import { PROPOSAL_JSON_SCHEMA, PatchSchema } from "../src/orchestrator/proposal.js";
 
 const base = { golden: GOLDEN, maxAttempts: 3, allowedFields: ALLOWED_FIELDS };
 const fixed = (value: unknown): Fixer => ({ propose: async () => value });
@@ -81,5 +83,65 @@ describe("orchestrate", () => {
     const outcome = await orchestrate(INITIAL_CONFIG, BATCH, { ...base, maxAttempts: 1, fixer: oneAtATime });
     expect(outcome.status === "HALTED" && outcome.reason).toBe("ATTEMPT_LIMIT");
     expect(calls).toBe(1);
+  });
+
+  it("rejects a second source line onto a field that already has one (the review's corrupting probe)", async () => {
+    const outcome = await orchestrate(INITIAL_CONFIG, BATCH, {
+      ...base,
+      fixer: fixed({
+        patches: [
+          { op: "setParser", field: "wages", parser: "currency" },
+          { op: "mapSourceLine", sourceLine: "1099-INT box 1 interest income", field: "wages" },
+        ],
+        rationale: "x",
+      }),
+    });
+    expect(outcome.status === "HALTED" && outcome.reason).toBe("OUT_OF_SCOPE");
+    expect(outcome.config).toBe(INITIAL_CONFIG);
+  });
+
+  it("rejects mapping a line onto a computed field", async () => {
+    const outcome = await orchestrate(INITIAL_CONFIG, BATCH, {
+      ...base,
+      fixer: fixed({ patches: [{ op: "mapSourceLine", sourceLine: "1099-INT box 1 interest income", field: "agi" }], rationale: "x" }),
+    });
+    expect(outcome.status === "HALTED" && outcome.reason).toBe("OUT_OF_SCOPE");
+  });
+
+  it("hands the batch to a person when the fixer throws", async () => {
+    const outcome = await orchestrate(INITIAL_CONFIG, BATCH, {
+      ...base,
+      fixer: { propose: async () => { throw new Error("api down"); } },
+    });
+    expect(outcome.status === "HALTED" && outcome.reason).toBe("FIXER_ERROR");
+    expect(outcome.status === "HALTED" && outcome.detail).toBe("api down");
+  });
+});
+
+describe("changedCorrections", () => {
+  const result = (to: number) => ({
+    configVersion: 1,
+    telemetry: [],
+    results: [{ returnId: "R", findings: [], corrections: [{ returnId: "R", field: "wages", from: 1, to }], status: "CORRECTED" as const, reviewReasons: [] }],
+  });
+  const none = { configVersion: 2, telemetry: [], results: [{ returnId: "R", findings: [], corrections: [], status: "CLEAN" as const, reviewReasons: [] }] };
+
+  it("allows new corrections but flags changed or dropped ones", () => {
+    expect(changedCorrections(none, result(5))).toEqual([]);
+    expect(changedCorrections(result(5), result(5))).toEqual([]);
+    expect(changedCorrections(result(5), result(6))).toHaveLength(1);
+    expect(changedCorrections(result(5), none)).toHaveLength(1);
+  });
+});
+
+describe("proposal schemas", () => {
+  it("keep the JSON Schema sent to the model in step with the Zod schema", () => {
+    const [mapOp, parserOp] = PROPOSAL_JSON_SCHEMA.properties.patches.items.anyOf;
+    expect([...parserOp.properties.parser.enum]).toEqual([...PARSER_NAMES]);
+    expect([mapOp.properties.op.enum[0], parserOp.properties.op.enum[0]].sort()).toEqual(
+      PatchSchema.options.map((o) => o.shape.op.value).sort(),
+    );
+    expect(Object.keys(mapOp.properties).sort()).toEqual(Object.keys(PatchSchema.options[0].shape).sort());
+    expect(Object.keys(parserOp.properties).sort()).toEqual(Object.keys(PatchSchema.options[1].shape).sort());
   });
 });

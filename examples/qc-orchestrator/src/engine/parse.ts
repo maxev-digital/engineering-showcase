@@ -10,16 +10,16 @@ export class ParseError extends Error {
   }
 }
 
-const CURRENCY = /^-?\d+(\.\d{1,2})?$/;
+const CURRENCY = /^-?(\d{1,3}(,\d{3})+|\d+)(\.\d{1,2})?$/;
 const INTEGER = /^-?\d+$/;
 
 /** "$98,000.50" -> 98000.5, "(1,200)" -> -1200. Rejects anything ambiguous instead of guessing. */
 function parseCurrency(raw: string): number {
   const trimmed = raw.trim();
   const negative = /^\(.*\)$/.test(trimmed);
-  const cleaned = trimmed.replace(/^\((.*)\)$/, "$1").replace(/[$,\s]/g, "");
-  if (!CURRENCY.test(cleaned)) throw new ParseError("currency", raw);
-  const value = Math.round(Number(cleaned) * 100) / 100;
+  const inner = trimmed.replace(/^\((.*)\)$/, "$1").replace(/^\$|(?<=^-)\$/, "").trim();
+  if (!CURRENCY.test(inner) || (negative && inner.startsWith("-"))) throw new ParseError("currency", raw);
+  const value = Math.round(Number(inner.replace(/,/g, "")) * 100) / 100;
   return negative ? -value : value;
 }
 

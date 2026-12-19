@@ -10,6 +10,7 @@ import type {
   TaxReturn,
   TelemetryEvent,
 } from "./types.js";
+import { own } from "./types.js";
 
 interface CheckOutput {
   readonly result: ReturnResult;
@@ -23,16 +24,26 @@ export function checkReturn(config: EngineConfig, item: BatchItem): CheckOutput 
   const corrections: Correction[] = [];
   const telemetry: TelemetryEvent[] = [];
   const reviewReasons: string[] = [];
+  const seenFields = new Map<string, string>();
 
   for (const [sourceLine, raw] of Object.entries(source.lines)) {
-    const field = config.fieldMap[sourceLine];
+    const field = own(config.fieldMap, sourceLine);
     if (field === undefined) {
       telemetry.push({ returnId: source.returnId, code: "UNMAPPED_SOURCE_LINE", sourceLine, raw });
       reviewReasons.push(`source line "${sourceLine}" is not mapped, so it was not checked`);
       continue;
     }
 
-    const parser = config.parsers[field] ?? "text";
+    const firstLine = seenFields.get(field);
+    if (firstLine !== undefined) {
+      // Two lines feeding one field means a wrong mapping somewhere: never pick one silently.
+      telemetry.push({ returnId: source.returnId, code: "DUPLICATE_FIELD", sourceLine, field, raw });
+      reviewReasons.push(`"${sourceLine}" and "${firstLine}" both map to ${field}`);
+      continue;
+    }
+    seenFields.set(field, sourceLine);
+
+    const parser = own(config.parsers, field) ?? "text";
     let expected;
     try {
       expected = parseValue(parser, raw);
@@ -43,7 +54,7 @@ export function checkReturn(config: EngineConfig, item: BatchItem): CheckOutput 
       continue;
     }
 
-    const actual = current.fields[field];
+    const actual = own(current.fields, field);
     if (actual !== undefined && typeof actual !== typeof expected) {
       // Never "correct" a number into a string (or back): the config is wrong, not the return.
       telemetry.push({ returnId: source.returnId, code: "TYPE_MISMATCH", sourceLine, field, raw });
@@ -59,6 +70,11 @@ export function checkReturn(config: EngineConfig, item: BatchItem): CheckOutput 
       reviewReasons.push(`${field} is computed by the tax system: expected ${expected}, found ${String(actual)}`);
     }
   }
+
+  const duplicated = new Set(telemetry.filter((t) => t.code === "DUPLICATE_FIELD").map((t) => t.field));
+  const safeCorrections = corrections.filter((c) => !duplicated.has(c.field));
+  corrections.length = 0;
+  corrections.push(...safeCorrections);
 
   const status: ReturnStatus =
     reviewReasons.length > 0 ? "NEEDS_REVIEW" : corrections.length > 0 ? "CORRECTED" : "CLEAN";

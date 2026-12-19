@@ -15,6 +15,9 @@ describe("parseValue", () => {
     expect(() => parseValue("currency", "98k")).toThrow(ParseError);
     expect(() => parseValue("currency", "1.234,56")).toThrow(ParseError);
     expect(() => parseValue("integer", "$98,000")).toThrow(ParseError);
+    expect(() => parseValue("currency", "1,2,3")).toThrow(ParseError);
+    expect(() => parseValue("currency", "($-5)")).toThrow(ParseError);
+    expect(parseValue("currency", "-$1,234.50")).toBe(-1234.5);
   });
 });
 
@@ -57,6 +60,32 @@ describe("checkReturn", () => {
     expect(result.corrections).toEqual([]);
     expect(result.status).toBe("NEEDS_REVIEW");
     expect(telemetry.map((t) => t.code)).toEqual(["TYPE_MISMATCH"]);
+  });
+});
+
+describe("checkReturn guards", () => {
+  const config: EngineConfig = {
+    ...INITIAL_CONFIG,
+    fieldMap: { ...INITIAL_CONFIG.fieldMap, "1099-INT box 1 interest income": "wages" },
+    parsers: { ...INITIAL_CONFIG.parsers, wages: "currency" },
+  };
+
+  it("never writes back when two source lines feed one field", () => {
+    const { result, telemetry } = checkReturn(config, {
+      source: { returnId: "R", lines: { "W-2 box 1 wages": "$98,000.00", "1099-INT box 1 interest income": "$310.25" } },
+      current: { id: "R", fields: { wages: 89000 } },
+    });
+    expect(result.corrections).toEqual([]);
+    expect(result.status).toBe("NEEDS_REVIEW");
+    expect(telemetry.map((t) => t.code)).toEqual(["DUPLICATE_FIELD"]);
+  });
+
+  it("treats prototype names as unmapped lines, not as config", () => {
+    const { telemetry } = checkReturn(INITIAL_CONFIG, {
+      source: { returnId: "R", lines: { constructor: "$1.00", toString: "2" } },
+      current: { id: "R", fields: {} },
+    });
+    expect(telemetry.map((t) => t.code)).toEqual(["UNMAPPED_SOURCE_LINE", "UNMAPPED_SOURCE_LINE"]);
   });
 });
 

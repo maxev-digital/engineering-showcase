@@ -1,4 +1,5 @@
 import { runBatch } from "../engine/engine.js";
+import type { BatchResult } from "../engine/types.js";
 import type { BatchItem, EngineConfig, TelemetryEvent } from "../engine/types.js";
 import { runGate, type GoldenCase } from "./gate.js";
 import { applyPatches, scopeViolations, type ScopeRules } from "./patch.js";
@@ -15,7 +16,14 @@ export interface Fixer {
   propose(request: FixRequest): Promise<unknown>;
 }
 
-export type HaltReason = "ATTEMPT_LIMIT" | "NO_PROGRESS" | "INVALID_PROPOSAL" | "OUT_OF_SCOPE" | "GATE_FAILED";
+export type HaltReason =
+  | "ATTEMPT_LIMIT"
+  | "NO_PROGRESS"
+  | "FIXER_ERROR"
+  | "INVALID_PROPOSAL"
+  | "OUT_OF_SCOPE"
+  | "GATE_FAILED"
+  | "CORRECTIONS_CHANGED";
 
 export interface AttemptRecord {
   readonly attempt: number;
@@ -44,8 +52,9 @@ export interface OrchestratorOptions extends ScopeRules {
 
 /**
  * Runs the batch, reads engine telemetry, asks the agent for a config fix, and reruns until
- * the engine reports no errors. Every exit that is not CLEAN hands the batch to a person, and
- * the last config that passed the gate is what gets returned, never an unverified candidate.
+ * the engine reports no errors. Every exit that is not CLEAN, including a fixer that throws,
+ * hands the batch to a person. A candidate the checks rejected is never returned: the result is
+ * either the starting config or one that passed scope, the gate and the corrections diff.
  */
 export async function orchestrate(
   initial: EngineConfig,
@@ -59,7 +68,8 @@ export async function orchestrate(
   const halt = (reason: HaltReason, detail: string): Outcome => ({ status: "HALTED", reason, detail, config, history });
 
   for (let attempt = 1; ; attempt++) {
-    const { telemetry } = runBatch(config, batch);
+    const run = runBatch(config, batch);
+    const { telemetry } = run;
     const record = { attempt, configVersion: config.version, engineErrors: telemetry.length };
 
     if (telemetry.length === 0) {
@@ -76,7 +86,13 @@ export async function orchestrate(
     }
     previousErrors = telemetry.length;
 
-    const raw = await options.fixer.propose({ telemetry, config, allowedFields: options.allowedFields });
+    let raw: unknown;
+    try {
+      raw = await options.fixer.propose({ telemetry, config, allowedFields: options.allowedFields });
+    } catch (error) {
+      history.push({ ...record, note: "fixer threw" });
+      return halt("FIXER_ERROR", error instanceof Error ? error.message : String(error));
+    }
     const parsed = ProposalSchema.safeParse(raw);
     if (!parsed.success) {
       history.push({ ...record, note: "proposal rejected by schema" });
@@ -97,7 +113,30 @@ export async function orchestrate(
       return halt("GATE_FAILED", gate.failures.join("; "));
     }
 
+    const changed = changedCorrections(run, runBatch(candidate, batch));
+    if (changed.length > 0) {
+      history.push({ ...record, patches, note: "candidate would change corrections already planned" });
+      return halt("CORRECTIONS_CHANGED", changed.join("; "));
+    }
+
     history.push({ ...record, patches });
     config = candidate;
   }
+}
+
+/**
+ * A config fix may add corrections for fields that were not checked before. It may not change or
+ * drop a correction the previous config already planned: that is a decision for a person.
+ */
+export function changedCorrections(before: BatchResult, after: BatchResult): string[] {
+  const next = new Map<string, number | string>(after.results.flatMap((r) => r.corrections.map((c) => [`${c.returnId}:${c.field}`, c.to] as const)));
+  const changed: string[] = [];
+  for (const r of before.results) {
+    for (const c of r.corrections) {
+      const key = `${c.returnId}:${c.field}`;
+      if (!next.has(key)) changed.push(`${key} correction to ${String(c.to)} would be dropped`);
+      else if (next.get(key) !== c.to) changed.push(`${key} correction would change from ${String(c.to)} to ${String(next.get(key))}`);
+    }
+  }
+  return changed;
 }

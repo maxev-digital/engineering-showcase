@@ -8,8 +8,8 @@ Both run in CI on every push.
 
 | Example | What it shows |
 |---------|---------------|
-| [qc-orchestrator](examples/qc-orchestrator/) | A deterministic QC engine with a bounded agentic orchestrator over it: schema-validated model output, scope rules, a golden-case test gate, no-progress and attempt limits. TypeScript strict, 17 tests. |
-| [rls-tenant-walls](examples/rls-tenant-walls/) | Tenant isolation enforced by Postgres row-level security, proven by 16 checks run as the real app role. |
+| [qc-orchestrator](examples/qc-orchestrator/) | A deterministic QC engine with a bounded agentic orchestrator over it: schema-validated model output, scope rules, a golden-case test gate, no-progress and attempt limits. TypeScript strict, fully tested. |
+| [rls-tenant-walls](examples/rls-tenant-walls/) | Tenant isolation enforced by Postgres row-level security, proven by 17 checks run as the real app role. |
 
 ## Case studies
 

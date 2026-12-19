@@ -11,13 +11,13 @@ DBURL="${PGURL%/*}/$DB"
 q() { psql "$DBURL" -X -q -At -v ON_ERROR_STOP=1 "$@"; }
 
 psql "$PGURL" -X -q -c "DROP DATABASE IF EXISTS $DB" -c "CREATE DATABASE $DB"
-trap 'psql "$PGURL" -X -q -c "DROP DATABASE IF EXISTS '"$DB"'" >/dev/null' EXIT
+# Roles are cluster-wide: drop them after the database so the run leaves nothing behind.
+trap 'psql "$PGURL" -X -q -c "DROP DATABASE IF EXISTS '"$DB"'" -c "DROP ROLE IF EXISTS rls_demo_app" -c "DROP ROLE IF EXISTS rls_demo_owner" >/dev/null' EXIT
 for r in rls_demo_owner rls_demo_app; do
   psql "$PGURL" -X -q -c "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='$r') THEN CREATE ROLE $r NOLOGIN; END IF; END \$\$"
 done
 psql "$PGURL" -X -q -c "ALTER ROLE rls_demo_app NOBYPASSRLS" -c "ALTER ROLE rls_demo_owner NOBYPASSRLS"
 q -c "GRANT CREATE ON DATABASE $DB TO rls_demo_owner"
-q -c "CREATE EXTENSION IF NOT EXISTS pgcrypto"
 q -c "SET ROLE rls_demo_owner" -f "$HERE/schema.sql" >/dev/null
 
 A=00000000-0000-0000-0000-00000000000a; B=00000000-0000-0000-0000-00000000000b
@@ -53,6 +53,7 @@ check "firm A cannot link firm B's contact"         "*account_contacts_tenant_id
       "INSERT INTO app.account_contacts (tenant_id, account_id, contact_id) SELECT '$A', id, '$CB' FROM app.accounts LIMIT 1;"
 check "firm A sees only its own tenant row"         "Firm A"   $APP $A  "SELECT string_agg(name, ',') FROM app.tenants;"
 check "app role cannot create tenants"              "*permission denied*" $APP $A "INSERT INTO app.tenants (slug, name) VALUES ('evil', 'Evil');"
+check "audit log accepts a new entry"              "1"        $APP $A  "WITH i AS (INSERT INTO app.audit_log (tenant_id, action) VALUES ('$A', 'contact.update') RETURNING 1) SELECT count(*) FROM i;"
 check "audit log cannot be updated"                 "*permission denied*" $APP $A "UPDATE app.audit_log SET action = 'x';"
 check "audit log cannot be deleted"                 "*permission denied*" $APP $A "DELETE FROM app.audit_log;"
 check "table owner is bound too (FORCE)"            "0"        $OWNER "" "SELECT count(*) FROM app.contacts;"

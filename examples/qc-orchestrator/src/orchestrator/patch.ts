@@ -1,4 +1,4 @@
-import type { EngineConfig } from "../engine/types.js";
+import { own, type EngineConfig } from "../engine/types.js";
 import type { Patch } from "./proposal.js";
 
 export interface ScopeRules {
@@ -9,13 +9,17 @@ export interface ScopeRules {
 /** Returns the reasons a proposal is out of scope; empty means it may be tried. */
 export function scopeViolations(patches: readonly Patch[], config: EngineConfig, rules: ScopeRules): string[] {
   const violations: string[] = [];
+  const fedFields = new Set(Object.values(config.fieldMap));
   for (const p of patches) {
     if (!rules.allowedFields.includes(p.field)) violations.push(`${p.op} targets field "${p.field}", which is not allowed`);
     if (p.op === "setParser" && config.computedFields.includes(p.field)) {
       violations.push(`setParser on computed field "${p.field}" is not allowed`);
     }
-    if (p.op === "mapSourceLine" && config.fieldMap[p.sourceLine] !== undefined) {
-      violations.push(`"${p.sourceLine}" is already mapped; remapping needs a person`);
+    if (p.op === "mapSourceLine") {
+      if (own(config.fieldMap, p.sourceLine) !== undefined) violations.push(`"${p.sourceLine}" is already mapped; remapping needs a person`);
+      if (fedFields.has(p.field)) violations.push(`${p.field} already has a source line; a second one needs a person`);
+      if (config.computedFields.includes(p.field)) violations.push(`mapping onto computed field "${p.field}" is not allowed`);
+      fedFields.add(p.field);
     }
   }
   return violations;

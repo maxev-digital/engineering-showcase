@@ -34,7 +34,7 @@ export class ClaudeFixer implements Fixer {
       output_config: { format: jsonSchemaOutputFormat(PROPOSAL_JSON_SCHEMA) },
     });
 
-    if (response.stop_reason !== "end_turn") return { error: `stop_reason ${String(response.stop_reason)}` };
+    if (response.stop_reason !== "end_turn") throw new Error(`Claude stopped with ${String(response.stop_reason)}`);
     return response.parsed_output;
   }
 }

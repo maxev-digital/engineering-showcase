@@ -18,7 +18,7 @@ export class RuleBasedFixer implements Fixer {
       if (e.code === "UNMAPPED_SOURCE_LINE") {
         const field = this.synonyms[e.sourceLine.toLowerCase()];
         if (field !== undefined) patches.push({ op: "mapSourceLine", sourceLine: e.sourceLine, field });
-      } else if (e.field !== undefined && /^\(?\$?[\d,]+(\.\d{1,2})?\)?$/.test(e.raw.trim())) {
+      } else if ((e.code === "PARSE_ERROR" || e.code === "TYPE_MISMATCH") && e.field !== undefined && /^\(?\$?[\d,]+(\.\d{1,2})?\)?$/.test(e.raw.trim())) {
         if (config.parsers[e.field] !== "currency") patches.push({ op: "setParser", field: e.field, parser: "currency" });
       }
     }

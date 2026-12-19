@@ -43,7 +43,13 @@ export interface Finding {
 
 /** Errors in the engine itself (its config), as opposed to errors in a return. */
 /** TYPE_MISMATCH: the source and the return hold different types, so the parser for that field is wrong. */
-export type TelemetryCode = "UNMAPPED_SOURCE_LINE" | "PARSE_ERROR" | "TYPE_MISMATCH";
+/** DUPLICATE_FIELD: two source lines feed one field, so the engine cannot know which value is right. */
+export type TelemetryCode = "UNMAPPED_SOURCE_LINE" | "PARSE_ERROR" | "TYPE_MISMATCH" | "DUPLICATE_FIELD";
+
+/** Own-property lookup, so keys like "constructor" never resolve to Object.prototype members. */
+export function own<T>(record: Readonly<Record<string, T>>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
 
 export interface TelemetryEvent {
   readonly returnId: string;

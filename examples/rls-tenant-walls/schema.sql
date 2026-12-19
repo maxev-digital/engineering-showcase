@@ -3,7 +3,7 @@
 -- and the app role cannot bypass it. The tenant comes from a transaction-local setting.
 
 CREATE SCHEMA app;
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- gen_random_uuid() is built in since Postgres 13; no extension needed.
 
 -- NULL when unset, so "no tenant context" matches no rows instead of erroring or matching everything.
 CREATE FUNCTION app.current_tenant() RETURNS uuid
@@ -63,7 +63,7 @@ END $$;
 
 ALTER TABLE app.tenants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app.tenants FORCE ROW LEVEL SECURITY;
-CREATE POLICY own_tenant ON app.tenants USING (id = app.current_tenant());
+CREATE POLICY own_tenant ON app.tenants FOR SELECT USING (id = app.current_tenant());
 
 -- The app role: read/write tenant data, read its own tenant row, append-only audit log.
 GRANT USAGE ON SCHEMA app TO rls_demo_app;
