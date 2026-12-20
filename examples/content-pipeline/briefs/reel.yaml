@@ -1,0 +1,25 @@
+# The operator edits this file, never the code.
+id: pipeline-reel
+topic: >
+  How an automated content pipeline turns one written brief into finished short videos:
+  a model drafts the script and it is checked against content rules, each line is narrated,
+  each scene is generated as a still and animated, the cuts are assembled with captions for
+  every screen size, and automated quality checks reject anything with black or frozen frames,
+  bad loudness or captions that drift from the voice. Every paid step is cached, so a rerun costs nothing.
+audience: marketing and content teams who produce video at volume
+goal: show that AI video can be run like a production line, with quality gates and cost control
+tone: calm, precise, confident; no hype words
+visual_style: >
+  clean cinematic photography of a modern production studio and control room at night, deep navy and
+  warm amber light, shallow depth of field, 35mm lens, photorealistic
+scenes: 6
+target_seconds: 50
+variants: ["16:9", "9:16"]
+banned_phrases: [game-changer, revolutionary, unlock, supercharge, seamless, magic]
+brand:
+  name: Engineering Showcase
+  background: "#13233A"
+  accent: "#F0B429"
+  text: "#FFFFFF"
+  end_card_title: One brief in. Finished video out.
+  end_card_line: github.com/maxev-digital/engineering-showcase

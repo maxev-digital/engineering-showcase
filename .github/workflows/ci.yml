@@ -44,3 +44,19 @@ jobs:
         env:
           PGURL: postgresql://postgres@localhost:5432/postgres
           PGPASSWORD: postgres  # throwaway CI container, deleted after the job
+
+  content-pipeline:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/content-pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
+      - run: pip install -e '.[dev]'
+      - run: mypy
+      - run: pytest -q
+      - run: contentpipe run briefs/reel.yaml --budget 0 --out runs   # offline providers, $0
